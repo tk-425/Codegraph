@@ -56,6 +56,7 @@ var buildCmd = &cobra.Command{
 }
 
 func init() {
+	buildCmd.SetErrPrefix("Build failed:")
 	buildCmd.Flags().BoolVar(&forceFlag, "force", false, "Recompute every file and replace the index atomically")
 	supportJSON(buildCmd)
 	rootCmd.AddCommand(buildCmd)
@@ -169,9 +170,11 @@ func runBuild(cmd *cobra.Command, args []string) error {
 		return EmitJSON(cmd.OutOrStdout(), "build", nil, buildDiagnosticRecords(diagnostics), nil, &OutputMetadata{Snapshot: idx.Snapshot(), Attempt: idx.Attempt(), Freshness: "unchecked"})
 	}
 	printDiagnostics(os.Stdout, diagnostics)
+	outcome := "Build succeeded."
 	if snapshot := idx.Snapshot(); snapshot != nil {
 		fmt.Fprintf(cmd.OutOrStdout(), "Snapshot %s: %s (freshness unchecked)\n", snapshot.ID, snapshot.Quality)
 		if snapshot.Quality == "degraded" {
+			outcome = "Build succeeded (snapshot quality: degraded)."
 			// Explain the published snapshot, including phases retained on a no-op.
 			for _, phase := range snapshot.Phases {
 				if phase.Provider != "tree-sitter" && phase.Status != "failed" && phase.Status != "unsupported" && phase.Status != "fallback" {
@@ -185,6 +188,7 @@ func runBuild(cmd *cobra.Command, args []string) error {
 			}
 		}
 	}
+	fmt.Fprintln(cmd.OutOrStdout(), outcome)
 	return nil
 }
 
