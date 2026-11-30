@@ -589,7 +589,56 @@ func TestJSONBuildInterruptReportsCancelledAndReapsServer(t *testing.T) {
 	}
 }
 
-// SC1: one real CLI invocation connects extraction, publication and output.
+func TestBuildOutcome(t *testing.T) {
+	for _, test := range []struct {
+		name, source, want string
+	}{
+		{"complete", "", "Build succeeded."},
+		{"degraded", "package fixture\nfunc Target() {}\n", "Build succeeded (snapshot quality: degraded)."},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			root := t.TempDir()
+			cfg := config.DefaultConfig()
+			cfg.LSP["go"] = config.LSPConfig{Command: filepath.Join(root, "missing-lsp")}
+			if err := config.Save(root, cfg); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(root, ".codegraph", ".cgignore"), nil, 0o644); err != nil {
+				t.Fatal(err)
+			}
+			if test.source != "" {
+				if err := os.WriteFile(filepath.Join(root, "source.go"), []byte(test.source), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			result := runCLI(t, root, "build", "--force")
+			last := strings.Split(strings.TrimSpace(string(result.stdout)), "\n")
+			if result.exit != 0 || len(result.stderr) != 0 || last[len(last)-1] != test.want {
+				t.Fatalf("want final stdout line %q; got exit=%d stdout=%q stderr=%q", test.want, result.exit, result.stdout, result.stderr)
+			}
+		})
+	}
+}
+
+func TestBuildOutcomeFailure(t *testing.T) {
+	root := t.TempDir()
+	result := runCLI(t, root, "build")
+	if result.exit == 0 || !bytes.Contains(result.stderr, []byte("Build failed: codegraph not initialized")) ||
+		bytes.Contains(result.stdout, []byte("Build failed:")) || bytes.Contains(result.stdout, []byte("Build succeeded")) ||
+		bytes.Contains(result.stderr, []byte("Build succeeded")) {
+		t.Fatalf("expected build failure on stderr; got exit=%d stdout=%q stderr=%q", result.exit, result.stdout, result.stderr)
+	}
+
+	result = runCLI(t, root, "build", "--json")
+	envelope := requireOneEnvelope(t, result)
+	if result.exit == 0 || len(result.stderr) != 0 || envelope.Command != "build" ||
+		len(envelope.Errors) != 1 || envelope.Errors[0].Code != "not_initialized" ||
+		bytes.Contains(result.stdout, []byte("Build failed:")) || bytes.Contains(result.stdout, []byte("Build succeeded")) {
+		t.Fatalf("expected a JSON build error only; got exit=%d stdout=%q stderr=%q", result.exit, result.stdout, result.stderr)
+	}
+}
+
+// One real CLI invocation connects extraction, publication and output.
 func TestBuildSnapshotTracer(t *testing.T) {
 	root := t.TempDir()
 	cfg := config.DefaultConfig()
@@ -604,9 +653,10 @@ func TestBuildSnapshotTracer(t *testing.T) {
 		t.Fatal(err)
 	}
 	result := runCLI(t, root, "build", "--json")
-	requireOneEnvelope(t, result)
-	if result.exit != 0 {
-		t.Fatalf("build failed: %s %s", result.stdout, result.stderr)
+	envelope := requireOneEnvelope(t, result)
+	if result.exit != 0 || len(result.stderr) != 0 || envelope.Command != "build" || len(envelope.Errors) != 0 ||
+		bytes.Contains(result.stdout, []byte("Build succeeded")) || bytes.Contains(result.stdout, []byte("Build failed:")) {
+		t.Fatalf("expected JSON build success only; got exit=%d stdout=%q stderr=%q", result.exit, result.stdout, result.stderr)
 	}
 	var output struct {
 		Metadata struct {
