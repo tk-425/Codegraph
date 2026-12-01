@@ -21,8 +21,15 @@ func TestPublicationQualityRollbackAndNoOp(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if first == nil || first.Quality != "degraded" || attempt.Outcome != "succeeded" || attempt.SnapshotID != first.ID {
+	if first == nil || first.Quality != "partial" || attempt.Outcome != "succeeded" || attempt.SnapshotID != first.ID {
 		t.Fatalf("snapshot=%+v attempt=%+v", first, attempt)
+	}
+	var storedQuality string
+	if err := m.db.QueryRow(`SELECT json_extract(data, '$.quality') FROM current_snapshot`).Scan(&storedQuality); err != nil {
+		t.Fatal(err)
+	}
+	if storedQuality != "partial" {
+		t.Fatalf("new publication stored quality %q, want partial", storedQuality)
 	}
 	noop := NewBuildAttempt()
 	if err := m.Publish(context.Background(), &RefreshPlan{Attempt: noop}); err != nil {

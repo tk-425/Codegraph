@@ -3,12 +3,14 @@ package main
 import (
 	"bytes"
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"syscall"
 	"testing"
 	"time"
@@ -56,7 +58,7 @@ func qualityProject(t *testing.T) (string, *config.Config) {
 }
 
 func TestStoredQualityAndProvenanceProcess(t *testing.T) {
-	root, _ := qualityProject(t)
+	root, cfg := qualityProject(t)
 	old := time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC)
 	if err := os.Chtimes(filepath.Join(root, "source.go"), old, old); err != nil {
 		t.Fatal(err)
@@ -67,14 +69,26 @@ func TestStoredQualityAndProvenanceProcess(t *testing.T) {
 	}
 	publication := decodeQuality(t, built)
 	snapshot := publication.Metadata.Snapshot
-	if snapshot == nil || snapshot.Quality != "degraded" || publication.Metadata.Attempt == nil || publication.Metadata.Attempt.Outcome != "succeeded" {
+	if snapshot == nil || snapshot.Quality != "partial" || publication.Metadata.Attempt == nil || publication.Metadata.Attempt.Outcome != "succeeded" {
 		t.Fatalf("missing quality: %s", built.stdout)
+	}
+
+	// Set up the on-disk publication an older writer would have left.
+	stored, err := sql.Open("sqlite3", cfg.GetDatabasePath(root))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stored.Close()
+	var legacy string
+	if err := stored.QueryRow(`UPDATE current_snapshot SET data = json_set(data, '$.quality', 'degraded') RETURNING data`).Scan(&legacy); err != nil {
+		t.Fatal(err)
 	}
 	for _, command := range []string{"search", "signature", "callers"} {
 		t.Run(command, func(t *testing.T) {
 			result := runCLI(t, root, command, "Target", "--json")
 			output := decodeQuality(t, result)
-			if result.exit != 0 || output.Metadata.Snapshot == nil || output.Metadata.Snapshot.ID != snapshot.ID || output.Metadata.Freshness != "unchecked" || len(output.Results) != 1 {
+			if result.exit != 0 || output.Metadata.Snapshot == nil || output.Metadata.Snapshot.Quality != "partial" ||
+				output.Metadata.Snapshot.ID != snapshot.ID || output.Metadata.Freshness != "unchecked" || len(output.Results) != 1 {
 				t.Fatalf("query: %s %s", result.stdout, result.stderr)
 			}
 			var record struct {
@@ -93,6 +107,9 @@ func TestStoredQualityAndProvenanceProcess(t *testing.T) {
 		})
 	}
 	stats := decodeQuality(t, runCLI(t, root, "stats", "--json"))
+	if stats.Metadata.Snapshot == nil || stats.Metadata.Snapshot.Quality != "partial" {
+		t.Fatalf("stats quality: %+v", stats.Metadata)
+	}
 	var record struct {
 		LastBuildTime time.Time `json:"last_build_time"`
 	}
@@ -103,7 +120,8 @@ func TestStoredQualityAndProvenanceProcess(t *testing.T) {
 		t.Fatalf("stats time=%s publication=%s", record.LastBuildTime, snapshot.PublishedAt)
 	}
 	noop := decodeQuality(t, runCLI(t, root, "build", "--json"))
-	if noop.Metadata.Snapshot.ID != snapshot.ID || !noop.Metadata.Snapshot.PublishedAt.Equal(snapshot.PublishedAt) || noop.Metadata.Attempt.Changed {
+	if noop.Metadata.Snapshot == nil || noop.Metadata.Snapshot.Quality != "partial" || noop.Metadata.Snapshot.ID != snapshot.ID ||
+		!noop.Metadata.Snapshot.PublishedAt.Equal(snapshot.PublishedAt) || noop.Metadata.Attempt.Changed {
 		t.Fatalf("no-op changed publication: %+v", noop.Metadata)
 	}
 	if err := os.WriteFile(filepath.Join(root, "source.go"), []byte("package fixture\nfunc Changed() {}\n"), 0o644); err != nil {
@@ -119,6 +137,7 @@ func TestStoredQualityAndProvenanceProcess(t *testing.T) {
 	for _, raw := range health.Results {
 		var r struct {
 			Category string
+			Detail   string
 			OK       bool
 		}
 		if err := json.Unmarshal(raw, &r); err != nil {
@@ -126,13 +145,20 @@ func TestStoredQualityAndProvenanceProcess(t *testing.T) {
 		}
 		if r.Category == "snapshot" {
 			found = true
-			if r.OK {
-				t.Fatal("degraded snapshot claimed healthy")
+			if r.OK || !strings.Contains(r.Detail, "; partial; freshness unchecked") {
+				t.Fatalf("unexpected snapshot diagnostic: %+v", r)
 			}
 		}
 	}
 	if healthResult.exit != 0 || !found {
 		t.Fatalf("health contract: %s", healthResult.stdout)
+	}
+	var after string
+	if err := stored.QueryRow(`SELECT data FROM current_snapshot`).Scan(&after); err != nil {
+		t.Fatal(err)
+	}
+	if after != legacy {
+		t.Fatal("reporting or reusing a legacy snapshot rewrote the stored publication")
 	}
 }
 

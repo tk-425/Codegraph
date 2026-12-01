@@ -594,7 +594,7 @@ func TestBuildOutcome(t *testing.T) {
 		name, source, want string
 	}{
 		{"complete", "", "✅ Build succeeded."},
-		{"degraded", "package fixture\nfunc Target() {}\n", "✅ Build succeeded (snapshot quality: degraded)."},
+		{"partial", "package fixture\nfunc Target() {}\n", "✅ Build succeeded (snapshot quality: partial)."},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			root := t.TempDir()
