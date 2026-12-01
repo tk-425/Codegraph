@@ -176,7 +176,7 @@ func TestQualityFallbackUnsupportedAndNoOp(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if first.Quality != "degraded" || first.Counts.Files != 1 || first.SourceDigest == "" || first.ProviderDigest == "" {
+	if first.Quality != "partial" || first.Counts.Files != 1 || first.SourceDigest == "" || first.ProviderDigest == "" {
 		t.Fatalf("snapshot=%+v", first)
 	}
 	for _, phase := range []string{"calls", "hierarchy"} {

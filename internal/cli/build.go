@@ -174,8 +174,8 @@ func runBuild(cmd *cobra.Command, args []string) error {
 	outcome := "Build succeeded."
 	if snapshot := idx.Snapshot(); snapshot != nil {
 		terminal.Printf(out, "📸", "Snapshot %s: %s (freshness unchecked)\n", snapshot.ID, snapshot.Quality)
-		if snapshot.Quality == "degraded" {
-			outcome = "Build succeeded (snapshot quality: degraded)."
+		if snapshot.Quality == db.SnapshotQualityPartial {
+			outcome = fmt.Sprintf("Build succeeded (snapshot quality: %s).", snapshot.Quality)
 			// Explain the published snapshot, including phases retained on a no-op.
 			for _, phase := range snapshot.Phases {
 				if phase.Provider != "tree-sitter" && phase.Status != "failed" && phase.Status != "unsupported" && phase.Status != "fallback" {

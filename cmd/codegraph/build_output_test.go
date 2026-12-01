@@ -149,7 +149,7 @@ func TestBuildOutputContentModifiedRecovery(t *testing.T) {
 	}
 }
 
-func TestBuildOutputExplainsDegradedSnapshot(t *testing.T) {
+func TestBuildOutputExplainsPartialSnapshot(t *testing.T) {
 	root := newSyntaxProject(t, map[string]string{
 		"source.go": "package fixture\ntype Node struct{}\nfunc Target() {}\nfunc Caller() { Target() }\n",
 	})
@@ -189,8 +189,8 @@ func TestBuildOutputExplainsDegradedSnapshot(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if snapshot == nil || snapshot.Quality != "degraded" || snapshot.Counts.Symbols != 3 || snapshot.Counts.Calls != 1 {
-				t.Fatalf("fixture did not reach degraded publication with semantic records: %+v", snapshot)
+			if snapshot == nil || snapshot.Quality != "partial" || snapshot.Counts.Symbols != 3 || snapshot.Counts.Calls != 1 {
+				t.Fatalf("fixture did not reach partial publication with semantic records: %+v", snapshot)
 			}
 			attempt, err := manager.LatestAttempt()
 			if err != nil {
@@ -232,8 +232,9 @@ func TestBuildOutputExplainsDegradedSnapshot(t *testing.T) {
 				t.Fatalf("unsupported-hierarchy precondition not reached: %+v", snapshot.Phases)
 			}
 			output := string(result.stdout)
-			if !strings.Contains(output, "degraded") {
-				t.Fatalf("fixture did not print degraded quality: %s", output)
+			if !strings.Contains(output, "Snapshot "+snapshot.ID+": partial (freshness unchecked)") ||
+				!strings.HasSuffix(output, "✅ Build succeeded (snapshot quality: partial).\n") {
+				t.Fatalf("fixture did not print partial quality on both lines: %s", output)
 			}
 			explained := false
 			for _, line := range strings.Split(output, "\n") {
@@ -243,7 +244,7 @@ func TestBuildOutputExplainsDegradedSnapshot(t *testing.T) {
 				}
 			}
 			if !explained {
-				t.Errorf("degraded snapshot lacks its stored hierarchy explanation: phase=%+v\nstdout=%s\nstderr=%s", *unsupported, output, result.stderr)
+				t.Errorf("partial snapshot lacks its stored hierarchy explanation: phase=%+v\nstdout=%s\nstderr=%s", *unsupported, output, result.stderr)
 			}
 		})
 	}
@@ -266,7 +267,7 @@ func TestBuildOutputUnsupportedCFallback(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if snapshot == nil || snapshot.Counts.Symbols != 2 || snapshot.Counts.Calls != 0 || snapshot.Quality != "degraded" {
+	if snapshot == nil || snapshot.Counts.Symbols != 2 || snapshot.Counts.Calls != 0 || snapshot.Quality != "partial" {
 		t.Fatalf("C fixture did not recover symbols without calls: %+v", snapshot)
 	}
 	unsupportedCalls := false

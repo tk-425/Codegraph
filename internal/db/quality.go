@@ -34,11 +34,14 @@ type GraphCounts struct {
 	Unresolved        map[string]int `json:"unresolved"`
 }
 
+// SnapshotQualityPartial indicates limited extraction coverage, not source freshness.
+const SnapshotQualityPartial = "partial"
+
 // Snapshot describes the current graph, not a retained historical graph.
 type Snapshot struct {
 	ID             string         `json:"id"`
 	PublishedAt    time.Time      `json:"published_at"`
-	Quality        string         `json:"quality"` // complete or degraded; never whole-program completeness
+	Quality        string         `json:"quality"` // complete or partial; never whole-program completeness
 	SourceDigest   string         `json:"source_digest"`
 	ProviderDigest string         `json:"provider_digest"`
 	Counts         GraphCounts    `json:"counts"`
@@ -227,6 +230,10 @@ func readSnapshot(row *sql.Row) (*Snapshot, error) {
 	if err := json.Unmarshal([]byte(data), &snapshot); err != nil {
 		return nil, err
 	}
+	// Normalize legacy snapshots without rewriting their stored publication.
+	if snapshot.Quality == "degraded" {
+		snapshot.Quality = SnapshotQualityPartial
+	}
 	return &snapshot, nil
 }
 
@@ -252,7 +259,7 @@ func publishQuality(ctx context.Context, tx *sql.Tx, plan *RefreshPlan, previous
 		snapshot.Phases = SummarizePhases(snapshot.Phases)
 		for _, phase := range snapshot.Phases {
 			if phase.Provider == "tree-sitter" || phase.Status == "failed" || phase.Status == "unsupported" || phase.Status == "fallback" {
-				snapshot.Quality = "degraded"
+				snapshot.Quality = SnapshotQualityPartial
 			}
 		}
 		for _, count := range []struct {
@@ -280,7 +287,7 @@ func publishQuality(ctx context.Context, tx *sql.Tx, plan *RefreshPlan, previous
 			}
 			snapshot.Counts.Unresolved[reason] = n
 			if reason != "external" && n > 0 {
-				snapshot.Quality = "degraded"
+				snapshot.Quality = SnapshotQualityPartial
 			}
 		}
 		err = rows.Err()

@@ -220,6 +220,10 @@ initializes, rebuilds or modifies an index.
 
 ### JSON output
 
+When snapshot metadata is available, `metadata.snapshot.quality` is `complete` or
+`partial`. `partial` replaces `degraded`, including when reading existing indexes.
+It describes indexing coverage, not freshness or whether the build succeeded.
+
 Every `--json` invocation writes one envelope with the keys `command`, `query`, `count`, `results` and `errors`; warnings and progress go to stderr. A failure exits nonzero with one entry in `errors`, including argument and flag validation. `init`, `prune` and help have no JSON form and report `json_unsupported`. Query commands open the database read-only and report `database_missing` rather than creating one. `health` reports degraded state as `ok: false` records and exits 0.
 
 Error codes added for the output boundary: `invalid_arguments`, `json_unsupported`, `cancelled` (interrupt or `SIGTERM`), `scan_failed`, `database_init_failed`, `index_failed`, and `command_failed` for an otherwise unclassified failure. `build` results may include `request_failed` (LSP requests that failed within a phase while the build fell back) and `cleanup_failed` (a server that had to be killed) diagnostic records.
