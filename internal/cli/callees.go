@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/spf13/cobra"
+	"github.com/tk-425/Codegraph/internal/terminal"
 )
 
 var (
@@ -78,22 +79,23 @@ func runCallees(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("failed to find callees: %w", err)
 	}
 
+	out := cmd.OutOrStdout()
 	if len(callees) == 0 {
-		fmt.Printf("📤 No callees found for: %s\n", Warning(symbol))
+		terminal.Printf(out, "📤", "No callees found for: %s\n", Warning(symbol))
 		return nil
 	}
 
-	fmt.Printf("📤 Callees of %s (%s found):\n\n", Symbol(symbol), Info(len(callees)))
+	terminal.Printf(out, "📤", "Callees of %s (%s found):\n\n", Symbol(symbol), Info(len(callees)))
 	for _, c := range callees {
 		relPath, _ := filepath.Rel(cwd, c.CallFile)
-		fmt.Printf("  %s [%s] (%s; %s)\n", Symbol(c.Name), Keyword(c.Kind), c.Source, c.Evidence)
-		fmt.Printf("    %s\n", Path(fmt.Sprintf("%s:%d", relPath, c.CallLine)))
+		terminal.Printf(out, "📤", "%s [%s] (%s; %s)\n", Symbol(c.Name), Keyword(c.Kind), c.Source, c.Evidence)
+		terminal.Printf(out, "📍", "%s\n", Path(fmt.Sprintf("%s:%d", relPath, c.CallLine)))
 
 		// Show the actual source line
 		if line := getSourceLine(c.CallFile, c.CallLine); line != "" {
-			fmt.Printf("    %s\n", Dim(line))
+			terminal.Printf(out, "📝", "%s\n", Dim(line))
 		}
-		fmt.Println()
+		fmt.Fprintln(out)
 	}
 
 	return nil

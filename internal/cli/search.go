@@ -8,6 +8,7 @@ import (
 
 	"github.com/spf13/cobra"
 	"github.com/tk-425/Codegraph/internal/search"
+	"github.com/tk-425/Codegraph/internal/terminal"
 )
 
 var (
@@ -110,30 +111,31 @@ func runSearch(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("search failed: %w", err)
 	}
 
+	out := cmd.OutOrStdout()
 	if len(results) == 0 {
-		fmt.Printf("🔍 No results found for: %s\n", Warning(symbol))
+		terminal.Printf(out, "🔍", "No results found for: %s\n", Warning(symbol))
 		return nil
 	}
 
-	fmt.Printf("🔍 Found %s results for '%s':\n\n", Info(len(results)), Symbol(symbol))
+	terminal.Printf(out, "🔍", "Found %s results for '%s':\n\n", Info(len(results)), Symbol(symbol))
 	for _, r := range results {
 		relPath, err := filepath.Rel(cwd, r.File)
 		if err != nil {
 			relPath = r.File
 		}
-		fmt.Printf("  %s [%s] (%s)\n", Symbol(r.Name), Keyword(r.Kind), r.Source)
-		fmt.Printf("    %s\n", Path(fmt.Sprintf("%s:%d", relPath, r.Line)))
+		terminal.Printf(out, "🔍", "%s [%s] (%s)\n", Symbol(r.Name), Keyword(r.Kind), r.Source)
+		terminal.Printf(out, "📍", "%s\n", Path(fmt.Sprintf("%s:%d", relPath, r.Line)))
 
 		// Show signature if available, otherwise show source line
 		if r.Signature != "" {
-			fmt.Printf("    %s\n", colorizeSignature(r.Signature))
+			terminal.Printf(out, "📝", "%s\n", colorizeSignature(r.Signature))
 		} else if r.Context != "" {
 			// Show context for ripgrep matches
-			fmt.Printf("    %s\n", Dim(r.Context))
+			terminal.Printf(out, "📝", "%s\n", Dim(r.Context))
 		} else if line := getSourceLine(r.File, r.Line); line != "" {
-			fmt.Printf("    %s\n", Dim(line))
+			terminal.Printf(out, "📝", "%s\n", Dim(line))
 		}
-		fmt.Println()
+		fmt.Fprintln(out)
 	}
 
 	return nil

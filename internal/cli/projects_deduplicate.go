@@ -5,6 +5,7 @@ import (
 
 	"github.com/spf13/cobra"
 	"github.com/tk-425/Codegraph/internal/registry"
+	"github.com/tk-425/Codegraph/internal/terminal"
 )
 
 func runProjectsDeduplicate(cmd *cobra.Command) error {
@@ -36,7 +37,7 @@ func runProjectsDeduplicate(cmd *cobra.Command) error {
 		return EmitJSON(out, "projects", nil, groups, nil)
 	}
 	if len(groups) == 0 {
-		_, err := fmt.Fprintln(out, "No duplicate projects found; registry unchanged.")
+		_, err := terminal.Printf(out, "📁", "No duplicate projects found; registry unchanged.\n")
 		return err
 	}
 	action := "Would merge"
@@ -44,24 +45,24 @@ func runProjectsDeduplicate(cmd *cobra.Command) error {
 		action = "Merged"
 	}
 	for _, group := range groups {
-		if _, err := fmt.Fprintf(out, "%s %d records into %s\n", action, len(group.Paths), group.Project.Path); err != nil {
+		if _, err := terminal.Printf(out, "📁", "%s %d records into %s\n", action, len(group.Paths), group.Project.Path); err != nil {
 			return err
 		}
 		for _, path := range group.Paths {
-			if _, err := fmt.Fprintf(out, "  %s\n", path); err != nil {
+			if _, err := terminal.Printf(out, "📍", "%s\n", path); err != nil {
 				return err
 			}
 		}
-		if _, err := fmt.Fprintf(out, "  name: %s; initialized: %s; last seen: %s\n",
+		if _, err := terminal.Printf(out, "📋", "name: %s; initialized: %s; last seen: %s\n",
 			group.Project.Name, group.Project.InitializedAt.Format("2006-01-02T15:04:05.999999999Z07:00"),
 			group.Project.LastSeen.Format("2006-01-02T15:04:05.999999999Z07:00")); err != nil {
 			return err
 		}
 	}
 	if projectsApplyFlag {
-		_, err = fmt.Fprintf(out, "Original registry backup: %s\n", groups[0].Backup)
+		_, err = terminal.Printf(out, "💾", "Original registry backup: %s\n", groups[0].Backup)
 	} else {
-		_, err = fmt.Fprintln(out, "Registry unchanged. Apply with: codegraph projects --deduplicate --apply")
+		_, err = terminal.Printf(out, "💡", "Registry unchanged. Apply with: codegraph projects --deduplicate --apply\n")
 	}
 	return err
 }

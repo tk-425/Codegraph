@@ -44,6 +44,9 @@ func execute(ctx context.Context, args []string, stdout, stderr io.Writer) error
 	jsonMode := jsonRequested(args)
 	out := &trackingWriter{w: stdout}
 	rootCmd.SetArgs(args)
+	if !jsonMode && !completionProtocolRequested(args) {
+		stderr = humanStderr{stderr}
+	}
 	rootCmd.SetErr(stderr)
 	if jsonMode {
 		// Only JSON mode routes output through the tracker: Cobra sends usage
@@ -69,6 +72,19 @@ func execute(ctx context.Context, args []string, stdout, stderr io.Writer) error
 	}
 	_ = EmitJSON(out, name, nil, []any{}, []EnvelopeError{{Code: errorCode(err), Message: err.Error()}})
 	return err
+}
+
+// Cobra's hidden shell completion commands emit a protocol, not diagnostics.
+func completionProtocolRequested(args []string) bool {
+	for _, arg := range args {
+		if arg == "--" {
+			return false
+		}
+		if !strings.HasPrefix(arg, "-") {
+			return arg == cobra.ShellCompRequestCmd || arg == cobra.ShellCompNoDescRequestCmd
+		}
+	}
+	return false
 }
 
 // jsonRequested scans raw arguments, so a flag error anywhere on the command
@@ -183,7 +199,7 @@ func init() {
 		return withCode("invalid_arguments", err)
 	})
 
-	defaultHelp := rootCmd.HelpFunc()
+	rootCmd.SetUsageFunc(alignedUsage(rootCmd.UsageFunc()))
 	rootCmd.SetHelpFunc(func(cmd *cobra.Command, args []string) {
 		out := cmd.OutOrStdout()
 		if jsonOutputFlag {
@@ -191,8 +207,6 @@ func init() {
 			_ = EmitJSON(out, "help", nil, []any{}, []EnvelopeError{{Code: "json_unsupported", Message: jsonHelpRejected.Error()}})
 			return
 		}
-		printBanner(out)
-		fmt.Fprintln(out)
-		defaultHelp(cmd, args)
+		printHelp(cmd)
 	})
 }

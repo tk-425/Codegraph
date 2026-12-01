@@ -2,10 +2,12 @@ package cli
 
 import (
 	"fmt"
+	"io"
 	"time"
 
 	"github.com/spf13/cobra"
 	"github.com/tk-425/Codegraph/internal/db"
+	"github.com/tk-425/Codegraph/internal/terminal"
 )
 
 var statsCompact bool
@@ -77,7 +79,7 @@ func runStats(cmd *cobra.Command, args []string) error {
 	}
 
 	// Default formatted output
-	printStats(stats, cwd)
+	printStats(cmd.OutOrStdout(), stats, cwd)
 	if err := printQueryMetadata(cmd, dbManager); err != nil {
 		return err
 	}
@@ -134,50 +136,45 @@ func runStatsJSON(cmd *cobra.Command) error {
 	return EmitJSON(out, "stats", nil, []statsRecord{rec}, nil, metadata)
 }
 
-func printStats(stats *db.DetailedStats, projectPath string) {
-	// Header
-	fmt.Printf("CodeGraph Status for: %s\n\n", Path(projectPath))
+func printStats(out io.Writer, stats *db.DetailedStats, projectPath string) {
+	terminal.Printf(out, "📁", "CodeGraph Status for: %s\n\n", Path(projectPath))
 
-	// Index Statistics
-	fmt.Printf("📊 %s\n", Bold("Index Statistics"))
-	fmt.Printf("   Symbols:      %s\n", Info(formatNumber(stats.TotalSymbols)))
-	fmt.Printf("   Functions:    %s\n", Info(formatNumber(stats.Functions)))
-	fmt.Printf("   Methods:      %s\n", Info(formatNumber(stats.Methods)))
-	fmt.Printf("   Classes:      %s\n", Info(formatNumber(stats.Classes)))
-	fmt.Printf("   Interfaces:   %s\n", Info(formatNumber(stats.Interfaces)))
-	fmt.Printf("   Structs:      %s\n", Info(formatNumber(stats.Structs)))
-	fmt.Printf("   Types:        %s\n", Info(formatNumber(stats.Types)))
-	fmt.Printf("   Variables:    %s\n", Info(formatNumber(stats.Variables)))
-	fmt.Printf("   Constants:    %s\n", Info(formatNumber(stats.Constants)))
-	fmt.Printf("   Call edges:   %s\n", Info(formatNumber(stats.CallEdges)))
-	fmt.Println()
+	terminal.Printf(out, "📊", "%s\n", Bold("Index Statistics"))
+	terminal.Printf(out, "📊", "Symbols:      %s\n", Info(formatNumber(stats.TotalSymbols)))
+	terminal.Printf(out, "📊", "Functions:    %s\n", Info(formatNumber(stats.Functions)))
+	terminal.Printf(out, "📊", "Methods:      %s\n", Info(formatNumber(stats.Methods)))
+	terminal.Printf(out, "📊", "Classes:      %s\n", Info(formatNumber(stats.Classes)))
+	terminal.Printf(out, "📊", "Interfaces:   %s\n", Info(formatNumber(stats.Interfaces)))
+	terminal.Printf(out, "📊", "Structs:      %s\n", Info(formatNumber(stats.Structs)))
+	terminal.Printf(out, "📊", "Types:        %s\n", Info(formatNumber(stats.Types)))
+	terminal.Printf(out, "📊", "Variables:    %s\n", Info(formatNumber(stats.Variables)))
+	terminal.Printf(out, "📊", "Constants:    %s\n", Info(formatNumber(stats.Constants)))
+	terminal.Printf(out, "📊", "Call edges:   %s\n", Info(formatNumber(stats.CallEdges)))
+	fmt.Fprintln(out)
 
-	// Languages
 	if len(stats.Languages) > 0 {
-		fmt.Printf("🗂️  %s\n", Bold("Languages"))
+		terminal.Printf(out, "🗂️", "%s\n", Bold("Languages"))
 		for _, lang := range stats.Languages {
-			fmt.Printf("   %-12s %s symbols (%s)\n",
+			terminal.Printf(out, "🗂️", "%-12s %s symbols (%s)\n",
 				Keyword(lang.Language)+":",
 				Info(formatNumber(lang.Count)),
 				Info(fmt.Sprintf("%.1f%%", lang.Percent)))
 		}
-		fmt.Println()
+		fmt.Fprintln(out)
 	}
 
-	// Last Build
-	fmt.Printf("📅 %s\n", Bold("Last Build"))
+	terminal.Printf(out, "📅", "%s\n", Bold("Last Build"))
 	if stats.LastBuildTime != nil {
-		fmt.Printf("   Time:    %s\n", Info(formatTime(stats.LastBuildTime)))
-		fmt.Printf("   Files:   %s tracked\n", Info(formatNumber(stats.FilesIndexed)))
+		terminal.Printf(out, "📅", "Time:    %s\n", Info(formatTime(stats.LastBuildTime)))
+		terminal.Printf(out, "📅", "Files:   %s tracked\n", Info(formatNumber(stats.FilesIndexed)))
 	} else {
-		fmt.Printf("   %s\n", Dim("No build data available"))
+		terminal.Printf(out, "📅", "%s\n", Dim("No build data available"))
 	}
-	fmt.Println()
+	fmt.Fprintln(out)
 
-	// Database
-	fmt.Printf("💾 %s\n", Bold("Database"))
-	fmt.Printf("   Path:    %s\n", Path(stats.DatabasePath))
-	fmt.Printf("   Size:    %s\n", Info(formatBytes(stats.DatabaseSize)))
+	terminal.Printf(out, "💾", "%s\n", Bold("Database"))
+	terminal.Printf(out, "💾", "Path:    %s\n", Path(stats.DatabasePath))
+	terminal.Printf(out, "💾", "Size:    %s\n", Info(formatBytes(stats.DatabaseSize)))
 }
 
 func outputStatsCompact(stats *db.DetailedStats) error {
