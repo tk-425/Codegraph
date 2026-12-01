@@ -200,15 +200,21 @@ func TestSignatureStoredContentAvailability(t *testing.T) {
 			if err := command.RunE(command, []string{"target"}); err != nil {
 				t.Fatal(err)
 			}
-			for _, field := range []struct{ label, status, content string }{
-				{"Signature information", tc.signatureStatus, strings.TrimSpace(tc.signature)},
-				{"Documentation", tc.docsStatus, strings.TrimSpace(tc.docs)},
+			for _, field := range []struct{ emoji, label, status, content string }{
+				{"📝", "Signature information", tc.signatureStatus, strings.TrimSpace(tc.signature)},
+				{"📚", "Documentation", tc.docsStatus, strings.TrimSpace(tc.docs)},
 			} {
 				want := field.content
 				if field.status == "unavailable" {
 					want = "unavailable"
 				}
-				if !strings.Contains(output.String(), field.label+": "+want) {
+				lines := strings.Split(field.label+": "+want, "\n")
+				for i, line := range lines {
+					if line = strings.TrimLeft(line, " \t"); line != "" {
+						lines[i] = field.emoji + " " + line
+					}
+				}
+				if !strings.Contains(output.String(), strings.Join(lines, "\n")) {
 					t.Errorf("human output missing stored availability/content %q: %s", field.label, output.String())
 				}
 			}

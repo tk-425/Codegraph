@@ -13,6 +13,7 @@ import (
 	"github.com/tk-425/Codegraph/internal/db"
 	"github.com/tk-425/Codegraph/internal/indexer"
 	"github.com/tk-425/Codegraph/internal/lsp"
+	"github.com/tk-425/Codegraph/internal/terminal"
 )
 
 var forceFlag bool
@@ -63,15 +64,13 @@ func init() {
 }
 
 func runBuild(cmd *cobra.Command, args []string) error {
+	out := cmd.OutOrStdout()
 	if !jsonOutputFlag {
-		printBanner(cmd.OutOrStdout())
-		fmt.Println()
-	}
-
-	if forceFlag && !jsonOutputFlag {
-		fmt.Printf("🔄 %s\n", Bold("Force rebuilding database..."))
-	} else if !jsonOutputFlag {
-		fmt.Printf("🔨 %s\n", Bold("Building database..."))
+		if forceFlag {
+			terminal.Printf(out, "🔄", "%s\n", Bold("Force rebuilding database..."))
+		} else {
+			terminal.Printf(out, "🔨", "%s\n", Bold("Building database..."))
+		}
 	}
 
 	// Get current directory
@@ -111,9 +110,9 @@ func runBuild(cmd *cobra.Command, args []string) error {
 	languages := indexer.DetectedLanguages(files)
 	if !jsonOutputFlag {
 		if len(languages) == 0 {
-			fmt.Printf("⚠️  %s\n", Warning("No supported source files found"))
+			terminal.Printf(out, "⚠️", "%s\n", Warning("No supported source files found"))
 		} else {
-			fmt.Printf("🔍 Found %s files in %s languages (%s)\n", Info(len(files)), Info(len(languages)), Keyword(strings.Join(languages, ", ")))
+			terminal.Printf(out, "🔍", "Found %s files in %s languages (%s)\n", Info(len(files)), Info(len(languages)), Keyword(strings.Join(languages, ", ")))
 		}
 	}
 
@@ -147,6 +146,8 @@ func runBuild(cmd *cobra.Command, args []string) error {
 	idx := indexer.NewIndexer(cfg, dbManager, cwd)
 	if jsonOutputFlag {
 		idx.SetProgressWriter(io.Discard)
+	} else {
+		idx.SetProgressWriter(out)
 	}
 	defer func() {
 		// IndexProject shuts servers down itself; this covers early returns.
@@ -169,10 +170,10 @@ func runBuild(cmd *cobra.Command, args []string) error {
 	if jsonOutputFlag {
 		return EmitJSON(cmd.OutOrStdout(), "build", nil, buildDiagnosticRecords(diagnostics), nil, &OutputMetadata{Snapshot: idx.Snapshot(), Attempt: idx.Attempt(), Freshness: "unchecked"})
 	}
-	printDiagnostics(os.Stdout, diagnostics)
+	printDiagnostics(out, diagnostics)
 	outcome := "Build succeeded."
 	if snapshot := idx.Snapshot(); snapshot != nil {
-		fmt.Fprintf(cmd.OutOrStdout(), "Snapshot %s: %s (freshness unchecked)\n", snapshot.ID, snapshot.Quality)
+		terminal.Printf(out, "📸", "Snapshot %s: %s (freshness unchecked)\n", snapshot.ID, snapshot.Quality)
 		if snapshot.Quality == "degraded" {
 			outcome = "Build succeeded (snapshot quality: degraded)."
 			// Explain the published snapshot, including phases retained on a no-op.
@@ -180,15 +181,15 @@ func runBuild(cmd *cobra.Command, args []string) error {
 				if phase.Provider != "tree-sitter" && phase.Status != "failed" && phase.Status != "unsupported" && phase.Status != "fallback" {
 					continue
 				}
-				fmt.Fprintf(cmd.OutOrStdout(), "  %s %s / %s: %s", phase.Language, phase.Phase, phase.Provider, phase.Status)
+				reason := ""
 				if phase.Reason != "" {
-					fmt.Fprintf(cmd.OutOrStdout(), " — %s", phase.Reason)
+					reason = " — " + phase.Reason
 				}
-				fmt.Fprintln(cmd.OutOrStdout())
+				terminal.Printf(out, "⚠️", "%s %s / %s: %s%s\n", phase.Language, phase.Phase, phase.Provider, phase.Status, reason)
 			}
 		}
 	}
-	fmt.Fprintln(cmd.OutOrStdout(), outcome)
+	terminal.Printf(out, "✅", "%s\n", outcome)
 	return nil
 }
 
@@ -196,7 +197,7 @@ func runBuild(cmd *cobra.Command, args []string) error {
 // project configures one. The JSON path never decorates.
 func printBuildContext(out io.Writer, cfg *config.Config) {
 	if flags := lsp.BuildFlags(cfg, "go"); len(flags) > 0 {
-		fmt.Fprintf(out, "🏷  Go build context: %s\n", Info(strings.Join(flags, " ")))
+		terminal.Printf(out, "🏷️", "Go build context: %s\n", Info(strings.Join(flags, " ")))
 	}
 }
 
@@ -207,7 +208,7 @@ func printDiagnostics(out io.Writer, diagnostics []lsp.LSPDiagnostic) {
 		label := "diagnostic"
 		switch diagnostic.Category {
 		case lsp.ServerLog:
-			fmt.Fprintf(out, "⚠️  %s LSP server reported a problem (%s) [%s]: %s\n", diagnostic.Language, diagnostic.Executable, diagnostic.Severity, diagnostic.Reason)
+			terminal.Printf(out, "⚠️", "%s LSP server reported a problem (%s) [%s]: %s\n", diagnostic.Language, diagnostic.Executable, diagnostic.Severity, diagnostic.Reason)
 			continue
 		case lsp.MissingExecutable, lsp.InitializationFailure:
 			label = "unavailable"
@@ -216,15 +217,15 @@ func printDiagnostics(out io.Writer, diagnostics []lsp.LSPDiagnostic) {
 		case lsp.CleanupFailed:
 			label = "cleanup failure"
 		}
-		fmt.Fprintf(out, "⚠️  %s LSP %s (%s): %s\n", diagnostic.Language, label, diagnostic.Executable, diagnostic.Reason)
+		terminal.Printf(out, "⚠️", "%s LSP %s (%s): %s\n", diagnostic.Language, label, diagnostic.Executable, diagnostic.Reason)
 		if diagnostic.Guidance == nil {
 			continue
 		}
 		if diagnostic.Guidance.Command != "" {
-			fmt.Fprintf(out, "   Installation guidance: %s\n", diagnostic.Guidance.Command)
+			terminal.Printf(out, "💡", "Installation guidance: %s\n", diagnostic.Guidance.Command)
 		}
 		if diagnostic.Guidance.Documentation != "" {
-			fmt.Fprintf(out, "   Documentation: %s\n", diagnostic.Guidance.Documentation)
+			terminal.Printf(out, "📚", "Documentation: %s\n", diagnostic.Guidance.Documentation)
 		}
 	}
 }

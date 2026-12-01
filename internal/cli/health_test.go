@@ -62,7 +62,7 @@ func lspHealth() ([]healthRecord, []string) {
 	}
 	detail := "command=\"gopls\"; args=[\"serve\"]; executable available; initialization unchecked; capabilities unchecked"
 	records := []healthRecord{{Category: "lsp", Name: "go", OK: true, Detail: detail}}
-	lines := []string{"   ✅ go: " + detail}
+	lines := []string{"✅ go: " + detail}
 	for lang, command := range missing {
 		args := `["--stdio"]`
 		switch lang {
@@ -73,7 +73,7 @@ func lspHealth() ([]healthRecord, []string) {
 		}
 		detail := fmt.Sprintf("command=%q; args=%s; executable unavailable: exec: %q: executable file not found in $PATH; initialization unchecked; capabilities unchecked", command, args, command)
 		records = append(records, healthRecord{Category: "lsp", Name: lang, OK: false, Detail: detail})
-		lines = append(lines, "   ❌ "+lang+": "+detail)
+		lines = append(lines, "❌ "+lang+": "+detail)
 	}
 	return records, lines
 }
@@ -160,7 +160,7 @@ func healthStates() []healthState {
 			}, lspRecords...),
 			human: append(append(append([]string{}, passed...),
 				"✅ Database: accessible", "", "📊 Statistics:",
-				"   Symbols:   0", "   Calls:     0", "   Files:     0",
+				"📊 Symbols:   0", "📊 Calls:     0", "📊 Files:     0",
 				"❌ Snapshot: unavailable; quality unknown; freshness unchecked",
 				"", "🔧 LSP Servers:"), lspLines...),
 		},
@@ -211,7 +211,7 @@ func normalizeHuman(out, dir string) []string {
 		lines[i] = strings.ReplaceAll(lines[i], dir, "$DIR")
 	}
 	return sortLSPTail(lines,
-		func(l string) bool { return strings.HasPrefix(l, "   ✅ ") || strings.HasPrefix(l, "   ❌ ") },
+		func(l string) bool { return strings.Contains(l, ": command=") },
 		func(a, b string) bool { return strings.TrimLeft(a, " ✅❌") < strings.TrimLeft(b, " ✅❌") })
 }
 

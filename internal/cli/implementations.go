@@ -11,6 +11,7 @@ import (
 	"github.com/tk-425/Codegraph/internal/config"
 	"github.com/tk-425/Codegraph/internal/db"
 	"github.com/tk-425/Codegraph/internal/lsp"
+	"github.com/tk-425/Codegraph/internal/terminal"
 )
 
 var implementationsLangFlag string
@@ -78,12 +79,12 @@ func runImplementations(cmd *cobra.Command, args []string) error {
 		return err
 	}
 	if len(records) == 0 {
-		fmt.Fprintf(cmd.OutOrStdout(), "🔧 No implementations found for: %s (not proof none exist)\n", name)
+		terminal.Printf(cmd.OutOrStdout(), "🔧", "No implementations found for: %s (not proof none exist)\n", name)
 		return nil
 	}
-	fmt.Fprintf(cmd.OutOrStdout(), "🔧 Implementations of %s (%d found):\n", name, len(records))
+	terminal.Printf(cmd.OutOrStdout(), "🔧", "Implementations of %s (%d found):\n", name, len(records))
 	for _, record := range records {
-		fmt.Fprintf(cmd.OutOrStdout(), "  %s [%s] %s:%d (%s; %s)\n", record.Name, record.Kind, record.File, record.Line, record.Origin, strings.Join(record.Evidence, ","))
+		terminal.Printf(cmd.OutOrStdout(), "🔧", "%s [%s] %s:%d (%s; %s)\n", record.Name, record.Kind, record.File, record.Line, record.Origin, strings.Join(record.Evidence, ","))
 	}
 	return nil
 }

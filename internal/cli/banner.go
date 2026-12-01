@@ -1,15 +1,50 @@
 package cli
 
 import (
-	"fmt"
+	"bytes"
 	"io"
+	"strings"
+
+	"github.com/spf13/cobra"
+	"github.com/tk-425/Codegraph/internal/terminal"
 )
 
-const logoBanner = `
-┏━╸┏━┓╺┳┓┏━╸   ┏━╸┏━┓┏━┓┏━┓╻ ╻
-┃  ┃ ┃ ┃┃┣╸ ╺━╸┃╺┓┣┳┛┣━┫┣━┛┣━┫
-┗━╸┗━┛╺┻┛┗━╸   ┗━┛╹┗╸╹ ╹╹  ╹ ╹`
+func alignedUsage(defaultUsage func(*cobra.Command) error) func(*cobra.Command) error {
+	return func(cmd *cobra.Command) error {
+		out := cmd.OutOrStderr()
+		var usage bytes.Buffer
+		cmd.SetOut(&usage)
+		err := defaultUsage(cmd)
+		cmd.SetOut(out)
+		if err != nil {
+			return err
+		}
+		_, err = io.WriteString(out, terminal.Lines("ℹ️", usage.String()))
+		return err
+	}
+}
 
-func printBanner(w io.Writer) {
-	fmt.Fprintln(w, Bold(logoBanner))
+func printHelp(cmd *cobra.Command) {
+	out := cmd.OutOrStdout()
+	description := cmd.Long
+	if description == "" {
+		description = cmd.Short
+	}
+	if description = strings.TrimRight(description, " \t\r\n"); description != "" {
+		terminal.Printf(out, "ℹ️", "%s\n\n", description)
+	}
+	if cmd.Runnable() || cmd.HasSubCommands() {
+		io.WriteString(out, cmd.UsageString())
+	}
+}
+
+// humanStderr formats diagnostic writes, including Cobra's multiline errors.
+// Language server passthrough writes directly to os.Stderr, not here.
+type humanStderr struct{ io.Writer }
+
+func (w humanStderr) Write(p []byte) (int, error) {
+	if _, err := io.WriteString(w.Writer, terminal.Lines("⚠️", string(p))); err != nil {
+		return 0, err
+	}
+	return len(p), nil
 }

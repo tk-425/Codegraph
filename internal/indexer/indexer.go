@@ -15,6 +15,7 @@ import (
 	"github.com/tk-425/Codegraph/internal/config"
 	"github.com/tk-425/Codegraph/internal/db"
 	"github.com/tk-425/Codegraph/internal/lsp"
+	"github.com/tk-425/Codegraph/internal/terminal"
 )
 
 // Indexer handles symbol extraction and storage
@@ -312,7 +313,7 @@ func (i *Indexer) IndexProject(ctx context.Context, files []FileInfo, force bool
 
 			// Show progress
 			progress := float64(idx+1) / float64(langTotal) * 100
-			fmt.Fprintf(i.progress, "\r   [%s] %d/%d files (%.0f%%) ", language, idx+1, langTotal, progress)
+			terminal.Printf(i.progress, "📄", "\r[%s] %d/%d files (%.0f%%) ", language, idx+1, langTotal, progress)
 
 			// Extract against stable bytes: a source mutating mid-extraction
 			// is retried boundedly and never published as fresh (T05).
@@ -375,9 +376,9 @@ func (i *Indexer) IndexProject(ctx context.Context, files []FileInfo, force bool
 
 		// Clear progress line and show summary with source counts
 		if langIndexed > 0 {
-			fmt.Fprintf(i.progress, "\r   [%s] %d indexed (%d LSP, %d tree-sitter), %d skipped         \n", language, langIndexed, langLSP, langTreeSitter, langSkipped)
+			terminal.Printf(i.progress, "📄", "\r[%s] %d indexed (%d LSP, %d tree-sitter), %d skipped         \n", language, langIndexed, langLSP, langTreeSitter, langSkipped)
 		} else if langSkipped > 0 {
-			fmt.Fprintf(i.progress, "\r   [%s] 0 indexed, %d skipped (unchanged)         \n", language, langSkipped)
+			terminal.Printf(i.progress, "📄", "\r[%s] 0 indexed, %d skipped (unchanged)         \n", language, langSkipped)
 		}
 		if langSkipped > 0 {
 			i.attempt.Phases = append(i.attempt.Phases, db.PhaseOutcome{Language: language, Phase: "symbols", Provider: provider, Status: "reused", Files: langSkipped})
@@ -416,7 +417,7 @@ func (i *Indexer) IndexProject(ctx context.Context, files []FileInfo, force bool
 	sort.Strings(dirtyLanguages)
 
 	// Index call graph for each dirty language
-	fmt.Fprintln(i.progress, "📊 Extracting call graph (via references)...")
+	terminal.Printf(i.progress, "📊", "Extracting call graph (via references)...\n")
 	callGraphIndexer := NewCallGraphIndexer(store, i.lsp, i.rootPath)
 	callExtractor := NewCallExtractor(store, i.rootPath)
 	totalCalls := 0
@@ -453,16 +454,16 @@ func (i *Indexer) IndexProject(ctx context.Context, files []FileInfo, force bool
 			i.attempt.Phases = append(i.attempt.Phases, fallback)
 			if err != nil {
 				// Only show warning if there was an actual error (not just 0 results)
-				fmt.Fprintf(i.progress, "   ⚠️  Call graph LSP error for %s (tree-sitter calls: %s, %d observations): %v\n", language, fallback.Status, fallback.Records, err)
+				terminal.Printf(i.progress, "⚠️", "Call graph LSP error for %s (tree-sitter calls: %s, %d observations): %v\n", language, fallback.Status, fallback.Records, err)
 			}
 			continue
 		}
 		totalCalls += calls
 	}
-	fmt.Fprintf(i.progress, "   Extracted %d call observations this build (before publication deduplication)\n", totalCalls)
+	terminal.Printf(i.progress, "📊", "Extracted %d call observations this build (before publication deduplication)\n", totalCalls)
 
 	// Index type hierarchy for each dirty language
-	fmt.Fprintln(i.progress, "🔗 Extracting type hierarchy...")
+	terminal.Printf(i.progress, "🔗", "Extracting type hierarchy...\n")
 	hierarchyIndexer := NewHierarchyIndexer(store, i.lsp, i.rootPath)
 	totalHierarchy := 0
 
@@ -501,7 +502,7 @@ func (i *Indexer) IndexProject(ctx context.Context, files []FileInfo, force bool
 		}
 		totalHierarchy += count
 	}
-	fmt.Fprintf(i.progress, "   Extracted %d type-relation observations this build (before publication deduplication)\n", totalHierarchy)
+	terminal.Printf(i.progress, "🔗", "Extracted %d type-relation observations this build (before publication deduplication)\n", totalHierarchy)
 
 	// Publish the candidate: the dirty languages' edge sets were
 	// re-extracted this attempt, and the removed files disappear with it.
@@ -527,10 +528,10 @@ func (i *Indexer) IndexProject(ctx context.Context, files []FileInfo, force bool
 	for _, count := range i.snapshot.Counts.Unresolved {
 		unresolved += count
 	}
-	fmt.Fprintf(i.progress, "Build work: Indexed %d files, skipped %d unchanged; extracted %d symbols, %d call observations, %d type-relation observations\n",
+	terminal.Printf(i.progress, "📋", "Build work: Indexed %d files, skipped %d unchanged; extracted %d symbols, %d call observations, %d type-relation observations\n",
 		indexedFiles, skippedFiles, totalSymbols, totalCalls, totalHierarchy)
 	counts := i.snapshot.Counts
-	fmt.Fprintf(i.progress, "✅ Published graph: %d files, %d symbols, %d calls, %d type relations, %d unresolved sites\n",
+	terminal.Printf(i.progress, "✅", "Published graph: %d files, %d symbols, %d calls, %d type relations, %d unresolved sites\n",
 		counts.Files, counts.Symbols, counts.Calls, counts.TypeRelationships, unresolved)
 	return nil
 }

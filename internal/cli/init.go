@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -13,6 +14,7 @@ import (
 	"github.com/tk-425/Codegraph/internal/config"
 	"github.com/tk-425/Codegraph/internal/ignore"
 	"github.com/tk-425/Codegraph/internal/registry"
+	"github.com/tk-425/Codegraph/internal/terminal"
 )
 
 var initCmd = &cobra.Command{
@@ -35,7 +37,8 @@ func init() {
 }
 
 func runInit(cmd *cobra.Command, args []string) error {
-	fmt.Printf("📁 %s\n", Bold("Initializing codegraph..."))
+	out := cmd.OutOrStdout()
+	terminal.Printf(out, "📁", "%s\n", Bold("Initializing codegraph..."))
 
 	// Get current directory
 	cwd, err := os.Getwd()
@@ -54,58 +57,59 @@ func runInit(cmd *cobra.Command, args []string) error {
 	cfg := config.DefaultConfig()
 	switch err := config.SaveIfAbsent(cwd, cfg); {
 	case errors.Is(err, os.ErrExist):
-		fmt.Printf("📁 Preserved %s\n", Path(".codegraph/config.toml"))
+		terminal.Printf(out, "📁", "Preserved %s\n", Path(".codegraph/config.toml"))
 	case err != nil:
 		return fmt.Errorf("failed to create config: %w", err)
 	default:
-		fmt.Printf("📁 Created %s\n", Path(".codegraph/config.toml"))
+		terminal.Printf(out, "📁", "Created %s\n", Path(".codegraph/config.toml"))
 	}
 
 	// 3. Create .cgignore
 	switch err := ignore.CreateDefaultCGIgnore(codegraphDir, cwd); {
 	case errors.Is(err, os.ErrExist):
-		fmt.Printf("📁 Preserved %s\n", Path(".codegraph/.cgignore"))
+		terminal.Printf(out, "📁", "Preserved %s\n", Path(".codegraph/.cgignore"))
 	case err != nil:
 		return fmt.Errorf("failed to create .cgignore: %w", err)
 	default:
-		fmt.Printf("📁 Created %s (seeded from %s when available)\n", Path(".codegraph/.cgignore"), Dim("\".gitignore\""))
+		terminal.Printf(out, "📁", "Created %s (seeded from %s when available)\n", Path(".codegraph/.cgignore"), Dim("\".gitignore\""))
 	}
 
 	// 4. Update .gitignore
 	if added, err := updateGitignore(cwd); err != nil {
-		fmt.Printf("⚠️  %s: %v\n", Warning("Could not update .gitignore"), err)
+		terminal.Printf(out, "⚠️", "%s: %v\n", Warning("Could not update .gitignore"), err)
 	} else if added {
-		fmt.Printf("📝 Added %s to .gitignore\n", Dim("\".codegraph/\""))
+		terminal.Printf(out, "📝", "Added %s to .gitignore\n", Dim("\".codegraph/\""))
 	} else {
-		fmt.Printf("⏭️  %s already has %s\n", Path(".gitignore"), Dim("\".codegraph/\""))
+		terminal.Printf(out, "⏭️", "%s already has %s\n", Path(".gitignore"), Dim("\".codegraph/\""))
 	}
 
 	// 5. Register project
 	if err := registerProject(cmd.Context(), cwd); err != nil {
-		fmt.Printf("⚠️  %s: %v\n", Warning("Failed to register project"), err)
+		terminal.Printf(out, "⚠️", "%s: %v\n", Warning("Failed to register project"), err)
 	} else {
-		fmt.Printf("📋 %s\n", Success("Registered project in global registry"))
+		terminal.Printf(out, "📋", "%s\n", Success("Registered project in global registry"))
 	}
 
-	reportAgentNoteResult(applyAgentNote(cwd))
+	reportAgentNoteResult(out, applyAgentNote(cwd))
 
-	fmt.Printf("✅ %s\n", Success("Done. Edit .codegraph/.cgignore to customize what gets indexed, then run 'codegraph build'."))
+	terminal.Printf(out, "✅", "%s\n", Success("Done. Edit .codegraph/.cgignore to customize what gets indexed, then run 'codegraph build'."))
 
 	return nil
 }
 
-func reportAgentNoteResult(result agentNoteResult) {
+func reportAgentNoteResult(out io.Writer, result agentNoteResult) {
 	for _, name := range result.Updated {
-		fmt.Printf("📝 Added %s to %s\n", Success("CodeGraph agent note"), Path(name))
+		terminal.Printf(out, "📝", "Added %s to %s\n", Success("CodeGraph agent note"), Path(name))
 	}
 	for _, name := range result.Skipped {
-		fmt.Printf("⏭️  %s already has %s\n", Path(name), Success("CodeGraph agent note"))
+		terminal.Printf(out, "⏭️", "%s already has %s\n", Path(name), Success("CodeGraph agent note"))
 	}
 	for _, warning := range result.Warnings {
-		fmt.Printf("⚠️  %s: %s\n", Warning("Could not update agent instruction file"), warning)
+		terminal.Printf(out, "⚠️", "%s: %s\n", Warning("Could not update agent instruction file"), warning)
 	}
 	if result.ManualCopyBlock != "" {
-		fmt.Printf("📋 %s\n%s", Success("Manual-copy block"), result.ManualCopyBlock)
+		terminal.Printf(out, "📋", "%s\n", Success("Manual-copy block"))
+		io.WriteString(out, result.ManualCopyBlock)
 	}
 }
 

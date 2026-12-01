@@ -7,6 +7,7 @@ import (
 
 	"github.com/spf13/cobra"
 	"github.com/tk-425/Codegraph/internal/db"
+	"github.com/tk-425/Codegraph/internal/terminal"
 )
 
 var signatureLangFlag string
@@ -80,24 +81,24 @@ func runSignature(cmd *cobra.Command, args []string) error {
 
 	records := signatureRecords(cwd, symbols)
 	if len(records) == 0 {
-		_, err := fmt.Fprintf(cmd.OutOrStdout(), "📝 No function/method/variable named '%s' found\n", Warning(symbol))
+		_, err := terminal.Printf(cmd.OutOrStdout(), "📝", "No function/method/variable named '%s' found\n", Warning(symbol))
 		return err
 	}
 
 	var text strings.Builder
-	fmt.Fprintf(&text, "📝 Stored signature information for '%s' (%s found; completeness not guaranteed):\n\n", Symbol(symbol), Info(len(records)))
+	terminal.Printf(&text, "📝", "Stored signature information for '%s' (%s found; completeness not guaranteed):\n\n", Symbol(symbol), Info(len(records)))
 	for _, record := range records {
-		fmt.Fprintf(&text, "  %s [%s] (%s)\n", Symbol(record.Name), Keyword(record.Kind), record.Source)
-		fmt.Fprintf(&text, "    %s\n", Path(fmt.Sprintf("%s:%d", record.File, record.Line)))
+		terminal.Printf(&text, "📝", "%s [%s] (%s)\n", Symbol(record.Name), Keyword(record.Kind), record.Source)
+		terminal.Printf(&text, "📍", "%s\n", Path(fmt.Sprintf("%s:%d", record.File, record.Line)))
 		if record.SignatureStatus == "available" {
-			fmt.Fprintf(&text, "    Signature information: %s\n", Type(record.Signature))
+			terminal.Printf(&text, "📝", "Signature information: %s\n", Type(record.Signature))
 		} else {
-			fmt.Fprintln(&text, "    Signature information: unavailable")
+			terminal.Printf(&text, "📝", "Signature information: unavailable\n")
 		}
 		if record.DocumentationStatus == "available" {
-			fmt.Fprintf(&text, "    Documentation: %s\n", record.Documentation)
+			terminal.Printf(&text, "📚", "Documentation: %s\n", record.Documentation)
 		} else {
-			fmt.Fprintln(&text, "    Documentation: unavailable")
+			terminal.Printf(&text, "📚", "Documentation: unavailable\n")
 		}
 		fmt.Fprintln(&text)
 	}

@@ -4,11 +4,13 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"text/tabwriter"
 	"time"
 
 	"github.com/spf13/cobra"
 	"github.com/tk-425/Codegraph/internal/registry"
+	"github.com/tk-425/Codegraph/internal/terminal"
 )
 
 var projectsCmd = &cobra.Command{
@@ -54,14 +56,16 @@ func runProjects(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
+	out := cmd.OutOrStdout()
 	if len(reg.Projects) == 0 {
-		fmt.Printf("📁 %s\n", Warning("No projects found in registry"))
+		terminal.Printf(out, "📁", "%s\n", Warning("No projects found in registry"))
 		return nil
 	}
 
-	fmt.Printf("📁 Projects (%s found):\n\n", Info(len(reg.Projects)))
+	terminal.Printf(out, "📁", "Projects (%s found):\n\n", Info(len(reg.Projects)))
 
-	w := tabwriter.NewWriter(os.Stdout, 0, 0, 3, ' ', 0)
+	var table strings.Builder
+	w := tabwriter.NewWriter(&table, 0, 0, 3, ' ', 0)
 	fmt.Fprintln(w, Bold("NAME")+"\t"+Bold("PATH")+"\t"+Bold("STATUS")+"\t"+Bold("LAST SEEN"))
 
 	for path, proj := range reg.Projects {
@@ -74,7 +78,8 @@ func runProjects(cmd *cobra.Command, args []string) error {
 		)
 	}
 	w.Flush()
-	return nil
+	_, err = terminal.Printf(out, "📁", "%s", table.String())
+	return err
 }
 
 func runProjectsJSON(cmd *cobra.Command) error {
