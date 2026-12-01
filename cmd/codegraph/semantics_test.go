@@ -128,7 +128,8 @@ func TestSignatureCLITracer(t *testing.T) {
 		t.Fatalf("known stored signature/availability not preserved: %+v", record)
 	}
 	human := runCLI(t, root, "signature", "SignatureTracer", "--lang=go")
-	if human.exit != 0 || !strings.Contains(string(human.stdout), want) || !strings.Contains(string(human.stdout), "Documentation: unavailable") || strings.Contains(string(human.stdout), "ChangedOnDisk") {
+	const humanSignature = "📝 Signature information: func SignatureTracer(\n📝 input string,\n📝 ) bool"
+	if human.exit != 0 || !strings.Contains(string(human.stdout), humanSignature) || !strings.Contains(string(human.stdout), "📚 Documentation: unavailable") || strings.Contains(string(human.stdout), "ChangedOnDisk") {
 		t.Fatalf("human stored signature failed: exit=%d stdout=%s stderr=%s", human.exit, human.stdout, human.stderr)
 	}
 	for _, args := range [][]string{

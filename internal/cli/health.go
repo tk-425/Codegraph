@@ -7,6 +7,7 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/tk-425/Codegraph/internal/config"
 	"github.com/tk-425/Codegraph/internal/lsp"
+	"github.com/tk-425/Codegraph/internal/terminal"
 )
 
 var healthCmd = &cobra.Command{
@@ -38,7 +39,8 @@ func runHealth(cmd *cobra.Command, args []string) error {
 		return runHealthJSON(cmd)
 	}
 
-	fmt.Printf("🏥 %s\n\n", Bold("Checking codegraph health..."))
+	out := cmd.OutOrStdout()
+	terminal.Printf(out, "🏥", "%s\n\n", Bold("Checking codegraph health..."))
 
 	// The same open sequence queries use, so health refuses what they refuse.
 	projectRoot, cfg, dbManager, failure := openSequence(commandContext(cmd))
@@ -46,26 +48,26 @@ func runHealth(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("failed to get current directory: %w", failure.err)
 	}
 	if failure.at(stepInitialized) {
-		fmt.Printf("❌ %s: Run 'codegraph init' first\n", Error("Not initialized"))
+		terminal.Printf(out, "❌", "%s: Run 'codegraph init' first\n", Error("Not initialized"))
 		return nil
 	}
-	fmt.Printf("✅ %s: .codegraph/ directory exists\n", Success("Initialized"))
+	terminal.Printf(out, "✅", "%s: .codegraph/ directory exists\n", Success("Initialized"))
 
 	if failure.at(stepConfig) {
-		fmt.Printf("❌ %s: %v\n", Error("Config error"), failure.err)
+		terminal.Printf(out, "❌", "%s: %v\n", Error("Config error"), failure.err)
 		return nil
 	}
-	fmt.Printf("✅ %s: config.toml loaded\n", Success("Config"))
+	terminal.Printf(out, "✅", "%s: config.toml loaded\n", Success("Config"))
 
 	switch {
 	case failure.at(stepDatabaseFile):
-		fmt.Printf("❌ %s: not found\n", Error("Database"))
+		terminal.Printf(out, "❌", "%s: not found\n", Error("Database"))
 		return nil
 	case failure.at(stepDatabaseOpen):
-		fmt.Printf("❌ %s: %v\n", Error("Database error"), failure.err)
+		terminal.Printf(out, "❌", "%s: %v\n", Error("Database error"), failure.err)
 		return nil
 	case failure != nil:
-		fmt.Printf("❌ %s: %v\n", Error("Database"), failure.err)
+		terminal.Printf(out, "❌", "%s: %v\n", Error("Database"), failure.err)
 		return nil
 	}
 	defer dbManager.Close()
@@ -73,38 +75,38 @@ func runHealth(cmd *cobra.Command, args []string) error {
 	// Get stats
 	stats, err := dbManager.GetStats()
 	if err != nil {
-		fmt.Printf("❌ %s: %v\n", Error("Stats error"), err)
+		terminal.Printf(out, "❌", "%s: %v\n", Error("Stats error"), err)
 		return nil
 	}
 
-	fmt.Printf("✅ %s: accessible\n", Success("Database"))
-	fmt.Println()
-	fmt.Printf("📊 %s\n", Bold("Statistics:"))
-	fmt.Printf("   Symbols:   %s\n", Info(stats.SymbolCount))
-	fmt.Printf("   Calls:     %s\n", Info(stats.CallCount))
-	fmt.Printf("   Files:     %s\n", Info(stats.FileCount))
+	terminal.Printf(out, "✅", "%s: accessible\n", Success("Database"))
+	fmt.Fprintln(out)
+	terminal.Printf(out, "📊", "%s\n", Bold("Statistics:"))
+	terminal.Printf(out, "📊", "Symbols:   %s\n", Info(stats.SymbolCount))
+	terminal.Printf(out, "📊", "Calls:     %s\n", Info(stats.CallCount))
+	terminal.Printf(out, "📊", "Files:     %s\n", Info(stats.FileCount))
 
 	if len(stats.Languages) > 0 {
-		fmt.Printf("   Languages: %s\n", Keyword(stats.Languages))
+		terminal.Printf(out, "📊", "Languages: %s\n", Keyword(stats.Languages))
 	}
 
 	metadata, err := queryMetadata(dbManager)
 	if err != nil {
-		fmt.Printf("❌ Snapshot: %v\n", err)
+		terminal.Printf(out, "❌", "Snapshot: %v\n", err)
 	} else if metadata.Snapshot == nil {
-		fmt.Println("❌ Snapshot: unavailable; quality unknown; freshness unchecked")
+		terminal.Printf(out, "❌", "Snapshot: unavailable; quality unknown; freshness unchecked\n")
 	} else {
-		fmt.Printf("Snapshot: %s (%s; freshness unchecked)\n", metadata.Snapshot.ID, metadata.Snapshot.Quality)
+		terminal.Printf(out, "📸", "Snapshot: %s (%s; freshness unchecked)\n", metadata.Snapshot.ID, metadata.Snapshot.Quality)
 	}
 
 	// Check LSP servers
-	fmt.Println()
-	fmt.Printf("🔧 %s\n", Bold("LSP Servers:"))
+	fmt.Fprintln(out)
+	terminal.Printf(out, "🔧", "%s\n", Bold("LSP Servers:"))
 	for _, record := range lspHealthRecords(cfg, projectRoot) {
 		if record.OK {
-			fmt.Printf("   ✅ %s: %s\n", Keyword(record.Name), Dim(record.Detail))
+			terminal.Printf(out, "✅", "%s: %s\n", Keyword(record.Name), Dim(record.Detail))
 		} else {
-			fmt.Printf("   ❌ %s: %s\n", Warning(record.Name), Error(record.Detail))
+			terminal.Printf(out, "❌", "%s: %s\n", Warning(record.Name), Error(record.Detail))
 		}
 	}
 

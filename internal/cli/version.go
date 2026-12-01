@@ -6,5 +6,5 @@ var (
 
 func init() {
 	rootCmd.Version = Version
-	rootCmd.SetVersionTemplate("codegraph version {{.Version}}\n")
+	rootCmd.SetVersionTemplate(`{{if not (.Flags.GetBool "json")}}🏷️ {{end}}codegraph version {{.Version}}` + "\n")
 }

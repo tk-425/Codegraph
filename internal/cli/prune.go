@@ -9,6 +9,7 @@ import (
 
 	"github.com/spf13/cobra"
 	"github.com/tk-425/Codegraph/internal/registry"
+	"github.com/tk-425/Codegraph/internal/terminal"
 )
 
 var pruneForceFlag bool
@@ -47,24 +48,26 @@ func runPrune(cmd *cobra.Command, args []string) error {
 		}
 	}
 
+	out := cmd.OutOrStdout()
 	if len(toRemove) == 0 {
-		fmt.Printf("✨ %s\n", Success("No missing projects found"))
+		terminal.Printf(out, "✨", "%s\n", Success("No missing projects found"))
 		return nil
 	}
 
-	fmt.Printf("🗑️  Found %s missing projects:\n\n", Warning(len(toRemove)))
+	terminal.Printf(out, "🗑️", "Found %s missing projects:\n\n", Warning(len(toRemove)))
 	for _, candidate := range toRemove {
-		fmt.Printf("  %s %s\n", Error("✗"), Path(candidate.path))
+		terminal.Printf(out, "❌", "%s\n", Path(candidate.path))
 	}
 
 	if !pruneForceFlag {
-		fmt.Printf("\n%s [y/N] ", Bold("Remove these from registry?"))
-		reader := bufio.NewReader(os.Stdin)
+		terminal.Printf(out, "❓", "\n%s [y/N] ", Bold("Remove these from registry?"))
+		reader := bufio.NewReader(cmd.InOrStdin())
 		response, _ := reader.ReadString('\n')
+		fmt.Fprintln(out)
 		response = strings.ToLower(strings.TrimSpace(response))
 
 		if response != "y" && response != "yes" {
-			fmt.Printf("%s\n", Warning("Aborted"))
+			terminal.Printf(out, "⚠️", "%s\n", Warning("Aborted"))
 			return nil
 		}
 	}
@@ -93,6 +96,6 @@ func runPrune(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("failed to save registry: %w", err)
 	}
 
-	fmt.Printf("✅ %s\n", Success(fmt.Sprintf("Removed %d projects from registry", removed)))
+	terminal.Printf(out, "✅", "%s\n", Success(fmt.Sprintf("Removed %d projects from registry", removed)))
 	return nil
 }

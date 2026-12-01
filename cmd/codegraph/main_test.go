@@ -593,8 +593,8 @@ func TestBuildOutcome(t *testing.T) {
 	for _, test := range []struct {
 		name, source, want string
 	}{
-		{"complete", "", "Build succeeded."},
-		{"degraded", "package fixture\nfunc Target() {}\n", "Build succeeded (snapshot quality: degraded)."},
+		{"complete", "", "✅ Build succeeded."},
+		{"degraded", "package fixture\nfunc Target() {}\n", "✅ Build succeeded (snapshot quality: degraded)."},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			root := t.TempDir()
@@ -613,6 +613,14 @@ func TestBuildOutcome(t *testing.T) {
 			}
 			result := runCLI(t, root, "build", "--force")
 			last := strings.Split(strings.TrimSpace(string(result.stdout)), "\n")
+			for _, want := range []string{"🔄 Force rebuilding", "📊 Extracted", "🔗 Extracted", "📋 Build work:", "✅ Published graph:", "📸 Snapshot "} {
+				if !bytes.Contains(result.stdout, []byte(want)) {
+					t.Errorf("missing %q in stdout: %s", want, result.stdout)
+				}
+			}
+			if test.source != "" && (!bytes.Contains(result.stdout, []byte("\r📄 [go]")) || !bytes.Contains(result.stdout, []byte("⚠️ go "))) {
+				t.Errorf("missing prefixed progress or diagnostic: %s", result.stdout)
+			}
 			if result.exit != 0 || len(result.stderr) != 0 || last[len(last)-1] != test.want {
 				t.Fatalf("want final stdout line %q; got exit=%d stdout=%q stderr=%q", test.want, result.exit, result.stdout, result.stderr)
 			}
@@ -623,11 +631,13 @@ func TestBuildOutcome(t *testing.T) {
 func TestBuildOutcomeFailure(t *testing.T) {
 	root := t.TempDir()
 	result := runCLI(t, root, "build")
-	if result.exit == 0 || !bytes.Contains(result.stderr, []byte("Build failed: codegraph not initialized")) ||
+	if result.exit == 0 || !bytes.Contains(result.stderr, []byte("⚠️ Build failed: codegraph not initialized")) ||
 		bytes.Contains(result.stdout, []byte("Build failed:")) || bytes.Contains(result.stdout, []byte("Build succeeded")) ||
 		bytes.Contains(result.stderr, []byte("Build succeeded")) {
 		t.Fatalf("expected build failure on stderr; got exit=%d stdout=%q stderr=%q", result.exit, result.stdout, result.stderr)
 	}
+	requireAlignedOutput(t, "stdout", result.stdout)
+	requireAlignedOutput(t, "stderr", result.stderr)
 
 	result = runCLI(t, root, "build", "--json")
 	envelope := requireOneEnvelope(t, result)

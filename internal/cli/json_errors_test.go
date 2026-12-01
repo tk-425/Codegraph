@@ -218,7 +218,7 @@ func TestJSONErrors_NonJSONRegression(t *testing.T) {
 			run: runProjects, args: nil,
 		},
 		{
-			name: "stats", prefix: "CodeGraph",
+			name: "stats", prefix: "📁 CodeGraph",
 			setup: func(t *testing.T) { setupCodegraphProject(t); jsonOutputFlag = false },
 			run:   runStats, args: nil,
 		},

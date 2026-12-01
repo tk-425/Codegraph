@@ -127,14 +127,11 @@ func TestApplyAgentNoteReturnsManualCopyBlockWhenNoAgentInstructionFilesExist(t 
 
 func TestReportAgentNoteResultPrintsManualCopyBlock(t *testing.T) {
 	output := captureStdout(t, func() {
-		reportAgentNoteResult(agentNoteResult{ManualCopyBlock: codeGraphAgentNote})
+		reportAgentNoteResult(os.Stdout, agentNoteResult{ManualCopyBlock: codeGraphAgentNote})
 	})
 
-	if !strings.Contains(output, "Manual-copy block") {
-		t.Fatalf("expected Manual-copy block label in output:\n%s", output)
-	}
-	if !strings.Contains(output, codeGraphAgentNoteStart) || !strings.Contains(output, codeGraphAgentNoteEnd) {
-		t.Fatalf("expected CodeGraph agent note markers in output:\n%s", output)
+	if !strings.HasPrefix(output, "📋 ") || !strings.Contains(output, "Manual-copy block\n"+codeGraphAgentNote) {
+		t.Fatalf("expected prefixed label and unchanged manual-copy block:\n%s", output)
 	}
 }
 
