@@ -22,8 +22,14 @@ var rootCmd = &cobra.Command{
 	Short: "Code indexing and call graph analysis tool",
 	Long:  "CodeGraph indexes your codebase using LSP servers and provides fast symbol search, call graph analysis, and code navigation.",
 	PersistentPreRunE: func(cmd *cobra.Command, args []string) error {
-		if jsonOutputFlag && cmd.Annotations[jsonSupportAnnotation] == "" {
-			return withCode("json_unsupported", fmt.Errorf("%s does not support --json; rerun without it", cmd.CommandPath()))
+		if jsonOutputFlag {
+			if cmd.Annotations[jsonSupportAnnotation] == "" {
+				return withCode("json_unsupported", fmt.Errorf("%s does not support --json; rerun without it", cmd.CommandPath()))
+			}
+			return nil
+		}
+		if shouldBannerOnRun(cmd) {
+			printBanner(cmd)
 		}
 		return nil
 	},

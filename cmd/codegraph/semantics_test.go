@@ -383,7 +383,11 @@ func TestCallQueriesRejectUnsupportedAndMalformedDepth(t *testing.T) {
 						t.Fatalf("missing supported-depth guidance: %s", result.stdout)
 					}
 					human := runCLI(t, root, args...)
-					if human.exit == 0 || len(human.stdout) != 0 || !bytes.Contains(human.stderr, []byte("depth")) {
+					wantStdout := expectedCLIBanner()
+					if tc.code == "invalid_arguments" {
+						wantStdout = nil
+					}
+					if human.exit == 0 || !bytes.Equal(human.stdout, wantStdout) || !bytes.Contains(human.stderr, []byte("depth")) {
 						t.Fatalf("human rejection: exit=%d stdout=%s stderr=%s", human.exit, human.stdout, human.stderr)
 					}
 				}
@@ -429,7 +433,7 @@ func TestTypesAlwaysReportsUnsupported(t *testing.T) {
 					t.Fatalf("types lost its query: %s", result.stdout)
 				}
 				human := runCLI(t, root, args...)
-				if human.exit == 0 || len(human.stdout) != 0 || !bytes.Contains(human.stderr, []byte("types command not yet implemented")) {
+				if human.exit == 0 || !bytes.Equal(human.stdout, expectedCLIBanner()) || !bytes.Contains(human.stderr, []byte("types command not yet implemented")) {
 					t.Fatalf("human types: exit=%d stdout=%s stderr=%s", human.exit, human.stdout, human.stderr)
 				}
 			}

@@ -636,7 +636,11 @@ func TestBuildOutcomeFailure(t *testing.T) {
 		bytes.Contains(result.stderr, []byte("Build succeeded")) {
 		t.Fatalf("expected build failure on stderr; got exit=%d stdout=%q stderr=%q", result.exit, result.stdout, result.stderr)
 	}
-	requireAlignedOutput(t, "stdout", result.stdout)
+	payload, found := bytes.CutPrefix(result.stdout, expectedCLIBanner())
+	if !found {
+		t.Fatalf("expected build banner on stdout; got %q", result.stdout)
+	}
+	requireAlignedOutput(t, "stdout", payload)
 	requireAlignedOutput(t, "stderr", result.stderr)
 
 	result = runCLI(t, root, "build", "--json")
