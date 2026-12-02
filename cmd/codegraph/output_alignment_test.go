@@ -13,6 +13,13 @@ import (
 	"github.com/tk-425/Codegraph/internal/registry"
 )
 
+func expectedCLIBanner() []byte {
+	return []byte(`▄▖   ▌          ▌
+▌ ▛▌▛▌█▌▛▌▛▘▀▌▛▌▛▌
+▙▖▙▌▙▌▙▖▙▌▌ █▌▙▌▌▌
+        ▄▌    ▌` + "\n\n")
+}
+
 var humanPrefix = regexp.MustCompile(`^[\x{1F000}-\x{1FAFF}\x{2100}-\x{27BF}\x{2B00}-\x{2BFF}]\x{FE0F}? [^ \t]`)
 
 func requireAlignedOutput(t *testing.T, stream string, output []byte) {
@@ -37,22 +44,34 @@ func TestHumanOutputAlignment(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	check := func(t *testing.T, args []string, exit int, stdout, stderr string) {
+	check := func(t *testing.T, args []string, command string, exit int, stdout, stderr string) {
 		t.Helper()
 		result := runCLI(t, root, args...)
-		if result.exit != exit || !bytes.Contains(result.stdout, []byte(stdout)) || !bytes.Contains(result.stderr, []byte(stderr)) {
+		payload := result.stdout
+		if command != "" {
+			banner := expectedCLIBanner()
+			var found bool
+			payload, found = bytes.CutPrefix(payload, banner)
+			if !found || bytes.Contains(payload, banner) {
+				t.Fatalf("%v: expected one banner at the start of stdout; stdout=%q", args, result.stdout)
+			}
+		}
+		if result.exit != exit || !bytes.Contains(payload, []byte(stdout)) || !bytes.Contains(result.stderr, []byte(stderr)) {
 			t.Fatalf("%v: exit=%d (want %d); stdout=%q; stderr=%q", args, result.exit, exit, result.stdout, result.stderr)
 		}
-		requireAlignedOutput(t, "stdout", result.stdout)
+		if command == "build" && !bytes.HasPrefix(payload, []byte("🔨 Building database...\n")) {
+			t.Fatalf("build banner did not precede the existing first line: %q", result.stdout)
+		}
+		requireAlignedOutput(t, "stdout", payload)
 		requireAlignedOutput(t, "stderr", result.stderr)
 		t.Logf("%v (exit %d)\nstdout:\n%sstderr:\n%s", args, result.exit, result.stdout, result.stderr)
 	}
-	check(t, []string{"init"}, 0, "✅ Done.", "")
+	check(t, []string{"init"}, "init", 0, "✅ Done.", "")
 	newSyntaxProjectAt(t, root, map[string]string{
 		"source.go": "package fixture\nfunc Target(\n    value int,\n) {}\nfunc Caller() { Target(1) }\n",
 	})
-	check(t, []string{"build"}, 0, "✅ Published graph:", "")
-	check(t, []string{"build"}, 0, "0 indexed, 1 skipped (unchanged)", "")
+	check(t, []string{"build"}, "build", 0, "✅ Published graph:", "")
+	check(t, []string{"build"}, "build", 0, "0 indexed, 1 skipped (unchanged)", "")
 
 	regPath := filepath.Join(root, ".codegraph", registry.RegistryFile)
 	seedRegistration(t, regPath, filepath.Join(root, "missing"), "missing", time.Unix(1, 0))
@@ -64,28 +83,30 @@ func TestHumanOutputAlignment(t *testing.T) {
 
 	for _, test := range []struct {
 		args           []string
+		command        string
 		stdout, stderr string
 		exit           int
 	}{
-		{[]string{"search", "Target"}, "📍 source.go:2", "⚠️ Snapshot ", 0},
-		{[]string{"signature", "Target"}, "📝 value int,", "⚠️ Snapshot ", 0},
-		{[]string{"callers", "Target"}, "📍 source.go:5", "⚠️ Snapshot ", 0},
-		{[]string{"callees", "Caller"}, "📍 source.go:5", "⚠️ Snapshot ", 0},
-		{[]string{"implementations", "Unknown"}, "🔧 No implementations found", "⚠️ Snapshot ", 0},
-		{[]string{"health"}, "📊 Symbols:", "", 0},
-		{[]string{"stats"}, "📊 Call edges:", "⚠️ Snapshot ", 0},
-		{[]string{"projects"}, "📁 NAME", "", 0},
-		{[]string{"projects", "--deduplicate"}, "📋 name:", "", 0},
-		{[]string{"prune"}, "⚠️ Aborted", "", 0},
-		{[]string{"types", "Target"}, "", "⚠️ Error: types command not yet implemented", 1},
-		{[]string{"--help"}, "ℹ️ Available Commands:", "", 0},
-		{[]string{"help", "search"}, "ℹ️ Flags:", "", 0},
-		{[]string{"--version"}, "🏷️ codegraph version ", "", 0},
-		{[]string{"stats", "--unknown"}, "", "ℹ️ Usage:", 1},
-		{[]string{"serch"}, "", "⚠️ Run 'codegraph --help' for usage.", 1},
+		{[]string{"search", "Target"}, "search", "📍 source.go:2", "⚠️ Snapshot ", 0},
+		{[]string{"signature", "Target"}, "signature", "📝 value int,", "⚠️ Snapshot ", 0},
+		{[]string{"callers", "Target"}, "callers", "📍 source.go:5", "⚠️ Snapshot ", 0},
+		{[]string{"callees", "Caller"}, "callees", "📍 source.go:5", "⚠️ Snapshot ", 0},
+		{[]string{"implementations", "Unknown"}, "implementations", "🔧 No implementations found", "⚠️ Snapshot ", 0},
+		{[]string{"health"}, "health", "📊 Symbols:", "", 0},
+		{[]string{"stats"}, "stats", "📊 Call edges:", "⚠️ Snapshot ", 0},
+		{[]string{"projects"}, "projects", "📁 NAME", "", 0},
+		{[]string{"projects", "--deduplicate"}, "projects", "📋 name:", "", 0},
+		{[]string{"prune"}, "prune", "⚠️ Aborted", "", 0},
+		{[]string{"types", "Target"}, "types", "", "⚠️ Error: types command not yet implemented", 1},
+		{[]string{"--help"}, "", "ℹ️ Available Commands:", "", 0},
+		{[]string{"help", "search"}, "search", "ℹ️ Flags:", "", 0},
+		{[]string{"search", "--help"}, "search", "ℹ️ Flags:", "", 0},
+		{[]string{"--version"}, "", "🏷️ codegraph version ", "", 0},
+		{[]string{"stats", "--unknown"}, "", "", "ℹ️ Usage:", 1},
+		{[]string{"serch"}, "", "", "⚠️ Run 'codegraph --help' for usage.", 1},
 	} {
 		t.Run(strings.Join(test.args, " "), func(t *testing.T) {
-			check(t, test.args, test.exit, test.stdout, test.stderr)
+			check(t, test.args, test.command, test.exit, test.stdout, test.stderr)
 		})
 	}
 }
