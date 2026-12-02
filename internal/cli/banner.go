@@ -9,6 +9,30 @@ import (
 	"github.com/tk-425/Codegraph/internal/terminal"
 )
 
+const logo = `▄▖   ▌          ▌
+▌ ▛▌▛▌█▌▛▌▛▘▀▌▛▌▛▌
+▙▖▙▌▙▌▙▖▙▌▌ █▌▙▌▌▌
+        ▄▌    ▌`
+
+func printBanner(cmd *cobra.Command) {
+	io.WriteString(cmd.OutOrStdout(), logo+"\n\n")
+}
+
+func shouldBannerOnRun(cmd *cobra.Command) bool {
+	parent := cmd.Parent()
+	if parent == nil || parent.Name() == "completion" {
+		return false
+	}
+	switch cmd.Name() {
+	case "help", "completion", cobra.ShellCompRequestCmd, cobra.ShellCompNoDescRequestCmd:
+		return false
+	case "stats":
+		return !statsCompact
+	default:
+		return true
+	}
+}
+
 func alignedUsage(defaultUsage func(*cobra.Command) error) func(*cobra.Command) error {
 	return func(cmd *cobra.Command) error {
 		out := cmd.OutOrStderr()
@@ -25,6 +49,9 @@ func alignedUsage(defaultUsage func(*cobra.Command) error) func(*cobra.Command) 
 }
 
 func printHelp(cmd *cobra.Command) {
+	if cmd.Parent() != nil && !cmd.Hidden {
+		printBanner(cmd)
+	}
 	out := cmd.OutOrStdout()
 	description := cmd.Long
 	if description == "" {
