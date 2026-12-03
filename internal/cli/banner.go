@@ -15,7 +15,7 @@ const logo = `▄▖   ▌          ▌
         ▄▌    ▌`
 
 func printBanner(cmd *cobra.Command) {
-	io.WriteString(cmd.OutOrStdout(), logo+"\n\n")
+	io.WriteString(cmd.OutOrStdout(), logo+"   v."+Version+"\n\n")
 }
 
 func shouldBannerOnRun(cmd *cobra.Command) bool {
