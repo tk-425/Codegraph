@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/tk-425/Codegraph/internal/cli"
 	"github.com/tk-425/Codegraph/internal/config"
 	"github.com/tk-425/Codegraph/internal/registry"
 )
@@ -17,7 +18,7 @@ func expectedCLIBanner() []byte {
 	return []byte(`▄▖   ▌          ▌
 ▌ ▛▌▛▌█▌▛▌▛▘▀▌▛▌▛▌
 ▙▖▙▌▙▌▙▖▙▌▌ █▌▙▌▌▌
-        ▄▌    ▌` + "\n\n")
+        ▄▌    ▌   v.` + cli.Version + "\n\n")
 }
 
 var humanPrefix = regexp.MustCompile(`^[\x{1F000}-\x{1FAFF}\x{2100}-\x{27BF}\x{2B00}-\x{2BFF}]\x{FE0F}? [^ \t]`)
@@ -48,13 +49,15 @@ func TestHumanOutputAlignment(t *testing.T) {
 		t.Helper()
 		result := runCLI(t, root, args...)
 		payload := result.stdout
+		banner := expectedCLIBanner()
 		if command != "" {
-			banner := expectedCLIBanner()
 			var found bool
 			payload, found = bytes.CutPrefix(payload, banner)
 			if !found || bytes.Contains(payload, banner) {
 				t.Fatalf("%v: expected one banner at the start of stdout; stdout=%q", args, result.stdout)
 			}
+		} else if bytes.Contains(payload, banner) {
+			t.Fatalf("%v: unexpected banner on stdout: %q", args, payload)
 		}
 		if result.exit != exit || !bytes.Contains(payload, []byte(stdout)) || !bytes.Contains(result.stderr, []byte(stderr)) {
 			t.Fatalf("%v: exit=%d (want %d); stdout=%q; stderr=%q", args, result.exit, exit, result.stdout, result.stderr)
@@ -101,7 +104,7 @@ func TestHumanOutputAlignment(t *testing.T) {
 		{[]string{"--help"}, "", "ℹ️ Available Commands:", "", 0},
 		{[]string{"help", "search"}, "search", "ℹ️ Flags:", "", 0},
 		{[]string{"search", "--help"}, "search", "ℹ️ Flags:", "", 0},
-		{[]string{"--version"}, "", "🏷️ codegraph version ", "", 0},
+		{[]string{"--version"}, "", "🏷️ codegraph version " + cli.Version + "\n", "", 0},
 		{[]string{"stats", "--unknown"}, "", "", "ℹ️ Usage:", 1},
 		{[]string{"serch"}, "", "", "⚠️ Run 'codegraph --help' for usage.", 1},
 	} {
